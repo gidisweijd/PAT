@@ -14,11 +14,19 @@ public class GameConstants {
     
     // Game Configuration
     public static final int DEFAULT_HEALTH = 100;
-    public static final int DEFAULT_TIMER = 60; // seconds per question
+    public static final int DEFAULT_TIMER = 15; // seconds per question (boss battle mode)
     public static final int DEFAULT_SCORE = 0;
     public static final int DEFAULT_LEVEL = 1;
     public static final int MAX_HEALTH = 100;
     public static final int MIN_HEALTH = 0;
+    
+    // Boss Battle Configuration
+    public static final int BOSS_STARTING_HP = 100;
+    public static final int BOSS_HP_INCREASE_PER_LEVEL = 25;
+    public static final int BOSS_DAMAGE_PER_CORRECT_ANSWER = 20;
+    public static final int BOSS_DAMAGE_TO_PLAYER = 15;
+    public static final int BOSS_LEVEL_DAMAGE_REDUCTION = 2;
+    public static final int BOSS_LEVEL_DAMAGE_INCREASE = 5;
     
     // Scoring System
     public static final int CORRECT_ANSWER_POINTS = 10;

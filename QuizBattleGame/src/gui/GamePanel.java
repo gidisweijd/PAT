@@ -9,6 +9,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -24,6 +25,9 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
     private JLabel healthLabel;
     private JLabel scoreLabel;
     private JLabel levelLabel;
+    private JLabel bossNameLabel;
+    private JLabel bossHpLabel;
+    private JProgressBar bossHpBar;
     private JPanel powerUpPanel;
     private JProgressBar healthProgressBar;
     private JProgressBar timerProgressBar;
@@ -35,6 +39,7 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
     private List<Question> questions;
     private DatabaseHelper dbHelper;
     private GameCallback gameCallback;
+    private Boss currentBoss;
     
     private Timer gameTimer;
     private int questionIndex;
@@ -81,9 +86,12 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
             setupStyling();
             System.out.println("Styling setup completed");
             
-            System.out.println("Loading questions...");
-            loadQuestions();
-            System.out.println("GamePanel constructor completed successfully");
+        System.out.println("Initializing boss battle...");
+        initializeBoss();
+        
+        System.out.println("Loading questions...");
+        loadQuestions();
+        System.out.println("GamePanel constructor completed successfully");
         } catch (Exception e) {
             System.err.println("ERROR in GamePanel constructor: " + e.getMessage());
             e.printStackTrace();
@@ -117,10 +125,18 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
         }
         
         // Status labels
-        timerLabel = new JLabel("Time: 60");
+        timerLabel = new JLabel("Time: 15");
         healthLabel = new JLabel("Health: 100");
         scoreLabel = new JLabel("Score: 0");
         levelLabel = new JLabel("Level: 1");
+        
+        // Boss labels
+        bossNameLabel = new JLabel("Boss: Loading...");
+        bossNameLabel.setFont(new Font("Arial", Font.BOLD, GameConstants.FONT_SIZE_LARGE));
+        bossNameLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        
+        bossHpLabel = new JLabel("Boss HP: 100/100");
+        bossHpLabel.setFont(new Font("Arial", Font.BOLD, GameConstants.FONT_SIZE_MEDIUM));
         
         // Progress bars
         healthProgressBar = new JProgressBar(0, GameConstants.MAX_HEALTH);
@@ -130,6 +146,12 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
         timerProgressBar = new JProgressBar(0, GameConstants.DEFAULT_TIMER);
         timerProgressBar.setStringPainted(true);
         timerProgressBar.setString("Time");
+        
+        // Boss HP bar
+        bossHpBar = new JProgressBar(0, 100);
+        bossHpBar.setStringPainted(true);
+        bossHpBar.setString("Boss HP");
+        bossHpBar.setForeground(new Color(220, 53, 69)); // Red for boss HP
         
         // Power-up panel
         powerUpPanel = new JPanel();
@@ -174,25 +196,38 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(5, 5, 5, 5);
         
-        // Player stats
-        gbc.gridx = 0; gbc.gridy = 0; gbc.anchor = GridBagConstraints.WEST;
-        topPanel.add(scoreLabel, gbc);
+        // Boss information at the top
+        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 4; gbc.anchor = GridBagConstraints.CENTER;
+        topPanel.add(bossNameLabel, gbc);
         
-        gbc.gridx = 1; gbc.gridy = 0;
-        topPanel.add(levelLabel, gbc);
+        gbc.gridx = 0; gbc.gridy = 1; gbc.gridwidth = 2; gbc.anchor = GridBagConstraints.WEST;
+        topPanel.add(bossHpLabel, gbc);
         
-        gbc.gridx = 2; gbc.gridy = 0;
-        topPanel.add(healthLabel, gbc);
-        
-        gbc.gridx = 3; gbc.gridy = 0;
+        gbc.gridx = 2; gbc.gridy = 1; gbc.gridwidth = 2; gbc.anchor = GridBagConstraints.EAST;
         topPanel.add(timerLabel, gbc);
         
-        // Progress bars
-        gbc.gridx = 0; gbc.gridy = 1; gbc.gridwidth = 2;
+        // Boss HP bar
+        gbc.gridx = 0; gbc.gridy = 2; gbc.gridwidth = 4;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        topPanel.add(bossHpBar, gbc);
+        
+        // Player stats
+        gbc.gridx = 0; gbc.gridy = 3; gbc.gridwidth = 1; gbc.anchor = GridBagConstraints.WEST;
+        gbc.fill = GridBagConstraints.NONE;
+        topPanel.add(healthLabel, gbc);
+        
+        gbc.gridx = 1; gbc.gridy = 3;
+        topPanel.add(scoreLabel, gbc);
+        
+        gbc.gridx = 2; gbc.gridy = 3;
+        topPanel.add(levelLabel, gbc);
+        
+        // Player progress bars
+        gbc.gridx = 0; gbc.gridy = 4; gbc.gridwidth = 2;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         topPanel.add(healthProgressBar, gbc);
         
-        gbc.gridx = 2; gbc.gridy = 1; gbc.gridwidth = 2;
+        gbc.gridx = 2; gbc.gridy = 4; gbc.gridwidth = 2;
         topPanel.add(timerProgressBar, gbc);
         
         return topPanel;
@@ -349,6 +384,7 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
                     questions = get();
                     if (questions != null && !questions.isEmpty()) {
                         System.out.println("SwingWorker: " + questions.size() + " questions loaded successfully");
+                        shuffleQuestions(); // Shuffle questions when first loaded
                         questionIndex = 0;
                         startGame();
                     } else {
@@ -368,6 +404,48 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
     }
     
     /**
+     * Initializes the current boss
+     */
+    private void initializeBoss() {
+        currentBoss = currentPlayer.getCurrentBoss();
+        updateBossDisplay();
+        System.out.println("Boss initialized: " + currentBoss.getName() + " (Level " + currentBoss.getLevel() + ")");
+    }
+    
+    /**
+     * Shuffles the questions list for variety
+     */
+    private void shuffleQuestions() {
+        if (questions != null && !questions.isEmpty()) {
+            java.util.Collections.shuffle(questions);
+            System.out.println("Questions shuffled - " + questions.size() + " questions available");
+        }
+    }
+    
+    /**
+     * Updates boss display information
+     */
+    private void updateBossDisplay() {
+        if (currentBoss != null) {
+            bossNameLabel.setText("🐉 " + currentBoss.getName() + " (Level " + currentBoss.getLevel() + ")");
+            bossHpLabel.setText("Boss HP: " + currentBoss.getCurrentHp() + "/" + currentBoss.getMaxHp());
+            bossHpBar.setMaximum(currentBoss.getMaxHp());
+            bossHpBar.setValue(currentBoss.getCurrentHp());
+            bossHpBar.setString(currentBoss.getCurrentHp() + "/" + currentBoss.getMaxHp() + " HP");
+            
+            // Change boss HP bar color based on health percentage
+            double hpPercentage = currentBoss.getHpPercentage();
+            if (hpPercentage <= 0.25) {
+                bossHpBar.setForeground(new Color(40, 167, 69)); // Green when boss is almost dead
+            } else if (hpPercentage <= 0.5) {
+                bossHpBar.setForeground(new Color(255, 193, 7)); // Yellow when boss is half health
+            } else {
+                bossHpBar.setForeground(new Color(220, 53, 69)); // Red when boss is healthy
+            }
+        }
+    }
+    
+    /**
      * Starts the game
      */
     private void startGame() {
@@ -382,6 +460,8 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
      * Displays the next question
      */
     private void displayNextQuestion() {
+        System.out.println("displayNextQuestion() called - questionIndex: " + questionIndex + ", total questions: " + (questions != null ? questions.size() : "null"));
+        
         if (questionIndex >= questions.size()) {
             endGame();
             return;
@@ -389,6 +469,8 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
         
         currentQuestion = questions.get(questionIndex);
         answerSubmitted = false;
+        
+        System.out.println("Displaying question " + (questionIndex + 1) + ": " + currentQuestion.getQuestionText());
         
         // Update display
         categoryLabel.setText("Category: " + currentQuestion.getCategory());
@@ -434,18 +516,19 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
         // Highlight correct and incorrect answers
         highlightAnswers(answer, correct);
         
-        // Update player score
+        // Boss battle logic
         if (correct) {
-            int points = currentQuestion.getPoints();
-            currentPlayer.updateScore(points);
-            showStatus("Correct! +" + points + " points", Color.GREEN);
+            int damage = currentBoss.getDamagePerCorrectAnswer();
+            currentBoss.takeDamage(damage);
+            showStatus("Correct! Boss takes " + damage + " damage!", Color.GREEN);
             
             if (gameCallback != null) {
                 gameCallback.onQuestionAnswered(true);
             }
         } else {
-            currentPlayer.takeDamage(10);
-            showStatus("Incorrect! The correct answer was " + currentQuestion.getCorrectAnswer(), Color.RED);
+            int damage = currentBoss.getDamageToPlayer();
+            currentPlayer.takeDamage(damage);
+            showStatus("Incorrect! You take " + damage + " damage! Answer: " + currentQuestion.getCorrectAnswer(), Color.RED);
             
             if (gameCallback != null) {
                 gameCallback.onQuestionAnswered(false);
@@ -458,8 +541,15 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
         // Check for achievements
         checkAchievements();
         
-        // Update player status after level/achievement checks
+        // Update player status and boss display
         updatePlayerStatus();
+        updateBossDisplay();
+        
+        // Check if boss is defeated
+        if (currentBoss.isDefeated()) {
+            handleBossDefeated();
+            return;
+        }
         
         // Check if player is still alive
         if (!currentPlayer.isAlive()) {
@@ -473,7 +563,9 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
             @Override
             public void run() {
                 SwingUtilities.invokeLater(() -> {
+                    System.out.println("Moving to next question - current index: " + questionIndex);
                     questionIndex++;
+                    System.out.println("Incremented to index: " + questionIndex);
                     displayNextQuestion();
                 });
             }
@@ -750,6 +842,58 @@ public class GamePanel extends JPanel implements ActionListener, KeyListener {
         if (gameCallback != null) {
             gameCallback.onGameOver();
         }
+    }
+    
+    /**
+     * Handles boss defeat and progression to next boss
+     */
+    private void handleBossDefeated() {
+        stopTimer();
+        gameActive = false;
+        
+        showStatus("🎉 BOSS DEFEATED! " + currentBoss.getName() + " has been vanquished!", new Color(255, 215, 0));
+        
+        // Player defeats the boss and advances
+        currentPlayer.defeatBoss();
+        currentPlayer.updateScore(100); // Bonus points for defeating boss
+        
+        // Show victory message
+        String victoryMessage = String.format(
+            "Victory! You defeated %s!\n\n" +
+            "Boss Level: %d\n" +
+            "Bosses Defeated: %d\n" +
+            "Bonus: +100 points\n\n" +
+            "Preparing next boss...",
+            currentBoss.getName(),
+            currentBoss.getLevel(),
+            currentPlayer.getBossesDefeated()
+        );
+        
+        javax.swing.JOptionPane.showMessageDialog(
+            this,
+            victoryMessage,
+            "Boss Defeated!",
+            javax.swing.JOptionPane.INFORMATION_MESSAGE
+        );
+        
+        // Initialize next boss
+        initializeBoss();
+        
+        // Shuffle questions for the new boss and reset index
+        shuffleQuestions();
+        questionIndex = 0;
+        
+        // Start next boss battle after a short delay
+        Timer nextBossTimer = new Timer();
+        nextBossTimer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                SwingUtilities.invokeLater(() -> {
+                    showStatus("Face the next challenger: " + currentBoss.getName() + "!", Color.BLUE);
+                    startGame();
+                });
+            }
+        }, 2000);
     }
     
     /**

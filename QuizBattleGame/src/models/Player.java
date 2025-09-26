@@ -16,6 +16,8 @@ public class Player {
     private List<PowerUp> powerUps;
     private List<Achievement> achievements;
     private Map<String, Integer> inventory;
+    private int currentBossLevel;
+    private int bossesDefeated;
     
     /**
      * Default constructor for new players
@@ -24,10 +26,12 @@ public class Player {
         this.health = 100;
         this.score = 0;
         this.level = 1;
-        this.timer = 60; // 60 seconds per question
+        this.timer = 15; // 15 seconds per question (boss battle mode)
         this.powerUps = new ArrayList<>();
         this.achievements = new ArrayList<>();
         this.inventory = new HashMap<>();
+        this.currentBossLevel = 1;
+        this.bossesDefeated = 0;
     }
     
     /**
@@ -171,10 +175,48 @@ public class Player {
     }
     
     /**
-     * Resets timer to default value
+     * Resets timer to default value (boss battle mode)
      */
     public void resetTimer() {
-        this.timer = 60;
+        this.timer = 15;
+    }
+    
+    /**
+     * Defeats a boss and advances to next boss level
+     */
+    public void defeatBoss() {
+        this.bossesDefeated++;
+        this.currentBossLevel++;
+    }
+    
+    /**
+     * Gets the current boss the player is fighting
+     * @return Boss object for current level
+     */
+    public Boss getCurrentBoss() {
+        return createBossForLevel(this.currentBossLevel);
+    }
+    
+    /**
+     * Creates a boss for the specified level
+     * @param level Boss level
+     * @return Boss object
+     */
+    private Boss createBossForLevel(int level) {
+        String[] bossNames = {
+            "Shadow Goblin", "Ice Troll", "Fire Drake", "Storm Giant", 
+            "Dark Wizard", "Bone Dragon", "Void Lord", "Ancient Demon",
+            "Crystal Golem", "Lightning Phoenix", "Nightmare King", "Chaos Beast"
+        };
+        
+        String[] difficulties = {"Easy", "Medium", "Hard"};
+        
+        String name = bossNames[Math.min(level - 1, bossNames.length - 1)];
+        int maxHp = 100 + (25 * (level - 1)); // HP increases by 25 per level
+        String difficulty = difficulties[Math.min((level - 1) / 4, 2)]; // Every 4 levels, difficulty increases
+        String description = "A level " + level + " " + difficulty.toLowerCase() + " boss with " + maxHp + " HP";
+        
+        return new Boss(level, name, level, maxHp, difficulty, description);
     }
     
     /**
@@ -213,6 +255,12 @@ public class Player {
     
     public Map<String, Integer> getInventory() { return new HashMap<>(inventory); }
     public void setInventory(Map<String, Integer> inventory) { this.inventory = new HashMap<>(inventory); }
+    
+    public int getCurrentBossLevel() { return currentBossLevel; }
+    public void setCurrentBossLevel(int currentBossLevel) { this.currentBossLevel = Math.max(1, currentBossLevel); }
+    
+    public int getBossesDefeated() { return bossesDefeated; }
+    public void setBossesDefeated(int bossesDefeated) { this.bossesDefeated = Math.max(0, bossesDefeated); }
     
     @Override
     public String toString() {
